@@ -1,31 +1,91 @@
 # StV
 
-HOR Structural Variant (StV) prediction using HOR-monomer annotation
+Merge HOR monomer annotations into HOR units and report HOR structural variant (HOR-StV) statistics.
 
-Usage: ./stv.sh input.bed
+Requires Python 3.9+.
 
-Note: input.bed must be sorted (bedtools sort) and must contain the HOR monomers. You can generate it from sequence using [HumAS-HMMER](https://github.com/enigene/HumAS-HMMER) for example.
+## Installation
 
-Config: insert path to dir with program into stv.sh
-___
+Run `stv.sh` directly from the repository, or install the `stv` command with pip:
 
-Output files:
+```bash
+cd /path/to/stv
+pip install .
+```
 
-• stv.bed - resulting file which can be put in the browser
-  
-• stv_raw.bed - same as stv.bed but doesn't contain stv numbering, colors, the first description line
+## Usage
 
-• stv_stats.tsv - contains the number of each stv in each chr/contig
-___
+```bash
+# Most frequent active (L) HOR per contig
+stv monomers.bed.gz
 
-Method:
+# active_hor, hor, dhor and mixedAlpha regions defined by CenSat
+stv monomers.bed.gz --censat censat.bed
+```
 
-1. Extract only "live HORs" from the input bed.
-2. Iterate through AS_liveHORs.bed merging monomers. StV is cut after the last monomer (the one with maximal number in a given array) or before the first monomer (or vice versa in the case of a "-" strand).
-3. Squeeze huge "6/4_5" dimer stretches in the human cen1/cen5/cen19.
-4. Count StV stats.
-5. Add numbering and colors. 
+Inputs must be sorted BED files; gzip compression is supported.
 
-___
+HOR monomer annotations can be created using HumAS-HMMER. [Here is my fork](https://github.com/fedorrik/HumAS-HMMER_for_AnVIL) of the [original tool](https://github.com/enigene/HumAS-HMMER), created by Lev Uralsky and Ivan Alexandrov.
 
-[Here](https://github.com/fedorrik/stv_chm13) is special version for T2T-CHM13 assembly which was used in the ["Complete genomic and epigenetic maps of human centromeres"](https://www.science.org/doi/10.1126/science.abl4178) article.
+The [CenSat annotation tool](https://github.com/kmiga/alphaAnnotation/tree/main/cenSatAnnotation), created by Hailey Loucks, aggregates HOR monomers into entire HOR arrays and incorporates RepeatMasker annotations to identify other centromeric repeats. Here it's used to define boundaries of different HOR arrays.
+
+## Outputs
+
+| File | Contents |
+| --- | --- |
+| `stv.bed` | BED9 variants with colors and numbering per contig |
+| `stv_raw.bed` | BED9 variants before coloring and numbering |
+| `stv_stats.tsv` | Variant counts and total for each contig |
+| `stv_stats.table` | Variant-by-contig count matrix |
+| `HOR_coords.bed` | Selected CenSat regions (CenSat mode only) |
+
+In CenSat mode, the four main files include all active_hor, hor, dhor and mixedAlpha regions.
+Each directory below contains the same four files (`stv.bed`, `stv_raw.bed`,
+`stv_stats.tsv`, and `stv_stats.table`), plus a `HOR_coords.bed` listing its
+selected CenSat regions:
+
+| Directory | CenSat regions included |
+| --- | --- |
+| `active_hor/` | `active_hor(...)` regions |
+| `hor/` | `hor(...)` regions, including sister-HOR mixtures |
+| `mixedAlpha/` | `mixedAlpha(...)` regions only |
+| `dhor/` | `dhor(...)` regions only |
+
+Subsets follow CenSat labels, not the `L` suffix of the selected HOR. They are
+filtered from the completed variants, preserving colors and numbering, with
+statistics calculated separately for each subset. `HOR_coords.bed` lists all
+selected regions, including mixedAlpha. Region reports also include selected
+regions that produced no variants.
+
+Use `--no-category-dirs` to write only the top-level reports. Existing category
+directories are left untouched when this option is used.
+
+## Method
+
+Without CenSat, select the most frequent `L` HOR on each contig. With CenSat,
+process each active_hor, hor, dhor or mixedAlpha region independently using fully contained monomers.
+For mixedAlpha and comma-containing HOR labels (such as `S2C16H2-A,B`), select
+the most frequent HOR in the span by monomer count, breaking ties by first
+appearance. SF-only monomers do not participate in this choice. Regions without
+HOR monomers produce no variants.
+
+The selected HOR prefixes each variant name. Its monomers use just their numbers
+after the dot; other HOR monomers retain their full HOR name and number. There
+are no exclusions for comma-containing labels or `S4C20H7/8`.
+
+Infer the maximum monomer number from the target HOR. Split variants before its
+first or after its last monomer (reversed on the minus strand), at gaps exceeding
+the threshold, and at strand changes. Retain foreign HOR and SF monomers in
+CenSat variant names.
+
+Collapse consecutive monomer numbers into ranges and compress cen1/5/19 dimer
+repeats. Count variants per contig, normalize minus-strand notation and repeat
+counts for statistics, then assign reproducible colors and numbering.
+
+In CenSat mode, coloring frequencies are calculated within each array name
+(the text inside the CenSat label's parentheses), pooling regions with the same
+name across contigs. A normalized variant is common when it exceeds 10% of
+variants in that group; otherwise it is rare. Mixed-array names remain separate
+from their dominant HOR's other arrays. Rare variants receive bright colors by
+default; `--highlight-common` reverses this. Category directories inherit these
+colors. Without CenSat, coloring frequencies are calculated across the file.
