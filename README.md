@@ -89,3 +89,15 @@ variants in that group; otherwise it is rare. Mixed-array names remain separate
 from their dominant HOR's other arrays. Rare variants receive bright colors by
 default; `--highlight-common` reverses this. Category directories inherit these
 colors. Without CenSat, coloring frequencies are calculated across the file.
+
+## Author
+
+Fedor Ryabov — [fedorrik1@gmail.com](mailto:fedorrik1@gmail.com)
+
+## Citation
+
+If you use StV, please cite:
+
+Altemose, N. et al. (2022). **Complete genomic and epigenetic maps of human centromeres.** *Science*, 376(6588), eabl4178. [doi:10.1126/science.abl4178](https://doi.org/10.1126/science.abl4178).
+
+Loucks, H et al. (planned for 2027). Once preprint or publication is available.
